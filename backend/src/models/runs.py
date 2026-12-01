@@ -63,3 +63,12 @@ def finish(conn, run_id, claim_token, report, failure):
         lease_until=NULL, claim_token=NULL WHERE id=%s AND claim_token=%s AND state='running' RETURNING id""",
         (state, payload, failure, run_id, claim_token),
     ).fetchone()
+
+
+def approved_reports(conn):
+    """Reports of every approved run, oldest first, for rebuilding the scale graph."""
+    return conn.execute(
+        """SELECT r.id, r.report FROM runs r JOIN reviews v ON v.run_id=r.id
+        WHERE v.verdict='approve' AND r.state='succeeded' AND r.report IS NOT NULL
+        ORDER BY r.created_at, r.id"""
+    ).fetchall()

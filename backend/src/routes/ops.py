@@ -8,6 +8,7 @@ from src.domain import contract, decision
 from src.enums import Role
 from src.models import audit
 from src.principal import require
+from src.schemas.scales import ScaleInput, TransferInput
 
 
 router = APIRouter(tags=["Operations"])
@@ -30,6 +31,14 @@ def workflow():
         "observation": contract.Observation.model_json_schema(),
         "parameters": contract.Parameters.model_json_schema(),
         "handoff_rule": decision.RULE,
+        "meter_transfer": {
+            "resource": f"/api/{contract.TRANSFER_RESOURCE}",
+            "workflow": contract.TRANSFER_WORKFLOW,
+            "statuses": ["accepted", "deferred", "out_of_range", "unreachable"],
+            "request": TransferInput.model_json_schema(),
+            "scale": ScaleInput.model_json_schema(),
+            "warning_rule": "defer when one route is below warning_lux and another is at or above it",
+        },
     }
 
 

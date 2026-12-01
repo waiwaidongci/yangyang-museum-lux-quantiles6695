@@ -48,6 +48,21 @@ curl --fail http://127.0.0.1:18271/api/auth/login \
 按 `gallery` 返回分组数量和复核数，可把 `group_totals` 中的键传给 `group` 取得组内分页。
 响应包含原始观测批次 SHA-256，便于下游追踪。
 
+## 巡展借表接入
+
+巡展借入的表要把读数换算成本馆照度。`POST /api/meter-transfers` 提交同点配对的分段标尺，逐段沿已接入的标尺换算到本馆参考表：
+
+- 每次换算消耗一段标尺，只用获批交接的分位结点，两端可双向换算。
+- 同一物理表在一条路上只能经过一次，绕回同一块表的路整条舍弃。
+- 任一段读数超出该段标定范围，整条路舍弃；若所有路都被舍弃则不接入，状态为 `out_of_range` 或 `unreachable`。
+- 获批标尺照常经 `GET /api/runs/{id}/release/lighting-scale` 单独交接，接入与否不影响原交接。
+- 同一读数若可走两条路，一条低于 `warning_lux`、另一条在警戒线上或以上，就暂缓接入（`deferred`），借表沿用原路；`decisions[].blocking.routes` 给出拦住接入的两条路。
+- 支持 `supersede=true` 覆盖同一配对的旧标尺；`Idempotency-Key` 重试返回原结果，不重复接入。
+- 多份标尺并发接入按提交顺序串行评估，后到的一批计入此前已接入（含已获批运行交接）的标尺。
+
+`GET /api/meter-transfers/{id}` 回读每个候选的 `status`、`usable_intervals`（可用读数区间）和 `blocking`（拦住接入的两条路）。
+请求结构见 `/api/workflow` 的 `meter_transfer` 字段。配对至少 8 个同点读数，字段范围见该处的 JSON Schema。
+
 ## 观测与算法
 
 每行均需提供批次内唯一的 `id`。范围、参数默认值和错误由 `/api/workflow` 与 API 共同约束。
@@ -62,10 +77,12 @@ curl --fail http://127.0.0.1:18271/api/auth/login \
 
 ## 源码
 
-- `backend/src/domain/` 定义观测、算法、复核门槛和样本。
+- `backend/src/domain/` 定义观测、算法、复核门槛、借表换算和样本。
 - `backend/src/routes/`、`schemas/`、`services/`、`models/` 分别处理 HTTP、数据结构、业务和查询。
 - `backend/src/worker.py` 执行后台任务。PostgreSQL 保存队列和领取租约，Redis 加速唤醒并执行请求配额。
 - `backend/migrations/` 保存数据库约束。角色、作业状态及审核枚举同时见 `backend/src/enums.py`。
+
+`backend/tests/` 覆盖借表换算的纯逻辑与接入流程。在 `backend/` 执行 `python -m pytest tests` 运行。
 
 本地开发可在宿主机运行 Python 3.11。安装 `backend/requirements.txt` 并设置 `DATABASE_URL`、`REDIS_URL`、`JWT_SECRET` 后，在 `backend/` 执行 `uvicorn src.app:app` 及 `python -m src.worker`。也可以直接通过 Compose 验证完整工作流。
 

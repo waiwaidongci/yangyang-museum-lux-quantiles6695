@@ -15,6 +15,13 @@ MIN_ROWS = 35
 
 PRIMARY_OUTPUT = 'aligned_reference_lux'
 
+TRANSFER_RESOURCE = 'meter-transfers'
+TRANSFER_WORKFLOW = (
+    '巡展借表要换算成本馆照度。两表同点配对，用获批分位标尺逐段换算，不重复经过同一块表，'
+    '任一段超量程就舍弃整条路。获批标尺照常单独交接。接入后若同一读数走两条路，'
+    '一条低于警戒线，另一条在警戒线上或以上，就暂缓接入，借表沿用原路。'
+)
+
 
 class Observation(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False, strict=True)
